@@ -1,3 +1,4 @@
+import { palette as p } from './theme';
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { firstDay, lastDay, isBookingDay } from './demo.cjs';
@@ -59,19 +60,19 @@ function MonthArrow({ label, disabled, onPress, children }) {
 
 const s = StyleSheet.create({
   group: { gap: 8 },
-  control: { minHeight: 46, paddingHorizontal: 13, borderRadius: 12, borderWidth: 1, borderColor: '#dce5f7', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  accent: { color: '#254bdc', fontWeight: '700', fontSize: 15 },
-  calendar: { borderWidth: 1, borderColor: '#dce5f7', borderRadius: 14, padding: 6 },
+  control: { minHeight: 46, paddingHorizontal: 13, borderRadius: 14, backgroundColor: p.soft, borderWidth: 1, borderColor: p.line, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  accent: { color: p.brand, fontWeight: '700', fontSize: 15 },
+  calendar: { borderWidth: 1, borderColor: p.line, borderRadius: 17, padding: 6, backgroundColor: p.soft },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  heading: { color: '#172347', fontWeight: '800', fontSize: 16 },
+  heading: { color: p.ink, fontWeight: '800', fontSize: 16 },
   arrow: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  arrowText: { color: '#254bdc', fontSize: 26, fontWeight: '700' },
+  arrowText: { color: p.brand, fontSize: 26, fontWeight: '700' },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   cell: { width: '14.28%', padding: 1 },
   day: { minHeight: 42, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  weekday: { textAlign: 'center', color: '#526387', paddingVertical: 5, fontSize: 12, fontWeight: '700' },
-  date: { color: '#172347', fontWeight: '600' },
-  disabled: { color: '#8994a9' },
-  selected: { backgroundColor: '#254bdc' },
+  weekday: { textAlign: 'center', color: p.muted, paddingVertical: 5, fontSize: 12, fontWeight: '700' },
+  date: { color: p.ink, fontWeight: '600' },
+  disabled: { color: '#778e84' },
+  selected: { backgroundColor: p.brand },
   selectedText: { color: '#fff' },
 });

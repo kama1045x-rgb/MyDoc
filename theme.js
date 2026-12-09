@@ -1,0 +1,18 @@
+export const palette = {
+  canvas: '#f3f5f2',
+  surface: '#ffffff',
+  ink: '#142b28',
+  muted: '#4c635e',
+  line: '#dbe5df',
+  soft: '#eef3ef',
+  brand: '#08665b',
+  dark: '#0c3d35',
+  mint: '#def1e7',
+  lime: '#dcf4b6',
+  violet: '#eeeafa',
+  violetInk: '#55427c',
+  peach: '#faeddf',
+  warmInk: '#79471e',
+  danger: '#a72b45',
+  dangerSoft: '#ffecef',
+};

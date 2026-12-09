@@ -132,7 +132,7 @@ export default function Intro({ onFinish, standalone = false }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, justifyContent: 'center', backgroundColor: '#fff' },
+  screen: { flex: 1, justifyContent: 'center', backgroundColor: '#f3f5f2' },
   wordmark: { position: 'absolute', gap: 3 },
   title: { color: navy, fontWeight: '800', letterSpacing: -1.5 },
   subtitle: { color: '#087b79', fontWeight: '600' },

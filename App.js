@@ -1,28 +1,29 @@
 import BookingCalendar from './BookingCalendar';
 import ClinicPicker from './ClinicPicker';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import Intro, { Emblem } from './Intro';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { accounts, clinics, firstDay, stepTime, initialState, authenticate, canAccess, listAppointments, availableTimes, book, cancel, saveProtocol } from './demo.cjs';
 
-const blue = '#254bdc';
-const ink = '#172347';
-const muted = '#526387';
-const border = '#e2e8f5';
+import { palette as p } from './theme';
+
+const heroPhoto = require('./assets/mydoc-care.jpg');
 const storageKey = 'mydoc-demo-state-v1';
 const labels = { booked: 'Подтверждена', completed: 'Завершён', cancelled: 'Отменена' };
-const formatDay = (day) => new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(day));
+const dayFormat = new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+const monthFormat = new Intl.DateTimeFormat('ru', { month: 'short', timeZone: 'UTC' });
+const formatDay = day => dayFormat.format(new Date(day));
 
-function Icon({ name, size = 22, color = blue }) {
+function Icon({ name, size = 22, color = p.brand }) {
   return <Ionicons name={name} size={size} color={color} aria-hidden accessibilityElementsHidden importantForAccessibility="no" />;
 }
 function Button({ children, onPress, secondary = false, disabled = false, icon }) {
   return <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
     style={({ pressed }) => [s.button, secondary && s.secondary, (disabled || pressed) && s.dim]}>
-    {icon && <Icon name={icon} size={19} color={secondary ? blue : '#fff'} />}
+    {icon && <Icon name={icon} size={19} color={secondary ? p.brand : '#fff'} />}
     <Text style={[s.buttonText, secondary && s.secondaryText]}>{children}</Text>
   </Pressable>;
 }
@@ -33,15 +34,65 @@ function Choice({ children, active, onPress }) {
 }
 function Field({ label, ...props }) {
   return <View style={s.field}><Text style={s.label}>{label}</Text>
-    <TextInput accessibilityLabel={label} placeholderTextColor="#657495" style={[s.input, props.multiline && s.multiline]} {...props} />
+    <TextInput accessibilityLabel={label} placeholderTextColor={p.muted} style={[s.input, props.multiline && s.multiline]} {...props} />
   </View>;
 }
-function Tile({ icon, title, description, onPress }) {
+function Tile({ icon, title, description, onPress, tone = 'mint' }) {
   return <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [s.tile, pressed && s.dim]}>
-    <View style={s.tileIcon}><Icon name={icon} /></View>
+    <View style={[s.tileIcon, { backgroundColor: p[tone] }]}><Icon name={icon} color={tone === 'violet' ? p.violetInk : p.brand} /></View>
     <View style={s.grow}><Text style={s.tileTitle}>{title}</Text><Text style={s.body}>{description}</Text></View>
-    <Icon name="chevron-forward" size={18} color={muted} />
+    <Icon name="chevron-forward" size={18} color={p.muted} />
   </Pressable>;
+}
+
+const patientTabs = [
+  { page: 'home', label: 'Главная', icon: 'home-outline' },
+  { page: 'catalog', label: 'Клиники', icon: 'business-outline' },
+  { page: 'visits', label: 'Визиты', icon: 'calendar-outline' },
+  { page: 'profile', label: 'Профиль', icon: 'person-outline' },
+];
+const doctorTabs = [
+  patientTabs[0],
+  { page: 'visits', label: 'Приёмы', icon: 'calendar-outline' },
+];
+const statusTone = {
+  booked: { background: p.mint, foreground: p.brand, icon: 'calendar-outline' },
+  completed: { background: p.violet, foreground: p.violetInk, icon: 'document-text-outline' },
+  cancelled: { background: p.dangerSoft, foreground: p.danger, icon: 'close-circle-outline' },
+};
+
+function TabBar({ role, page, onNavigate }) {
+  const active = page === 'record' ? 'visits' : page === 'book' ? 'home' : page;
+  return <View style={s.tabSurface}><View accessibilityRole="tablist" style={s.tabBar}>
+    {(role === 'patient' ? patientTabs : doctorTabs).map(tab => {
+      const selected = active === tab.page;
+      return <Pressable key={tab.page} accessibilityRole="tab" aria-selected={selected} accessibilityState={{ selected }}
+        onPress={() => onNavigate(tab.page)} style={s.tab}>
+        <View style={[s.tabIcon, selected && s.tabActive]}><Icon name={tab.icon} size={21} color={selected ? p.brand : p.muted} /></View>
+        <Text maxFontSizeMultiplier={1.3} style={[s.tabLabel, selected && s.tabLabelActive]}>{tab.label}</Text>
+      </Pressable>;
+    })}
+  </View></View>;
+}
+
+function PageTitle({ title, subtitle, icon, tone = 'mint' }) {
+  return <View style={s.pageTitle}>
+    <View style={[s.titleIcon, { backgroundColor: p[tone] }]}><Icon name={icon} size={22} color={tone === 'violet' ? p.violetInk : p.brand} /></View>
+    <View style={s.grow}>
+      <Text accessibilityRole="header" style={s.h1}>{title}</Text>
+      {!!subtitle && <Text style={s.body}>{subtitle}</Text>}
+    </View>
+  </View>;
+}
+
+function LoginHero({ narrow, wide }) {
+  return <View style={[s.loginHero, wide && s.loginPanelWide]}>
+    <Image source={heroPhoto} style={s.heroPhoto} resizeMode="cover" accessible={false} />
+    <View style={s.loginHeroText}>
+      <Text style={[s.loginHeroTitle, narrow && s.loginHeroTitleNarrow]}>Медицина{ '\n' }в одном{ '\n' }приложении</Text>
+      <Text style={s.loginHeroCaption}>Запись, визиты и документы</Text>
+    </View>
+  </View>;
 }
 
 function PatientProfile({ profile, onSave }) {
@@ -65,8 +116,7 @@ function PatientProfile({ profile, onSave }) {
   }
 
   return <View style={s.card}>
-    <Text accessibilityRole="header" style={s.h1}>{profile ? 'Личные данные' : 'Анкета пациента'}</Text>
-    <Text style={s.body}>{profile ? 'Обновите данные профиля.' : 'Заполните анкету, чтобы открыть личный кабинет.'}</Text>
+    <PageTitle title={profile ? 'Личные данные' : 'Анкета пациента'} icon="person-outline" tone="violet" />
     <Text style={s.body}>Для демо используйте вымышленные данные. Анкета сохраняется на этом устройстве.</Text>
     <Field label="Фамилия" value={lastName} onChangeText={setLastName} autoCapitalize="words" maxLength={60} />
     <Field label="Имя" value={firstName} onChangeText={setFirstName} autoCapitalize="words" maxLength={60} />
@@ -93,6 +143,8 @@ export default function App() {
 }
 
 function MyDoc() {
+  const { width } = useWindowDimensions();
+  const wide = width >= 850;
   const [state, setState] = useState(initialState);
   const [ready, setReady] = useState(false);
   const [storageError, setStorageError] = useState(false);
@@ -156,6 +208,13 @@ function MyDoc() {
     setTime('');
     go(destination);
   }
+  function navigate(destination) {
+    if (clinic.archived && destination !== 'visits') {
+      chooseClinic('north', destination);
+      return;
+    }
+    go(destination);
+  }
   function signIn() {
     if (!authenticate(loginRole, phone, password)) {
       setError('Проверьте номер и пароль или подставьте демо-данные.');
@@ -197,205 +256,273 @@ function MyDoc() {
     go('record', 'Протокол сохранён в демо.');
   }
 
-  return <ScrollView keyboardShouldPersistTaps="handled" style={s.grow}
-      contentContainerStyle={s.scroll} key={role ? page : 'login'}>
-    <View style={s.shell}>
-      <View style={s.header}>
-        <View style={s.brand}><Emblem size={41} /><Text style={s.brandText}>MyDoc</Text></View>
-        {role ? <Pressable accessibilityRole="button" accessibilityLabel="Выйти" onPress={() => { setRole(null); go('home'); }} style={s.logout}>
-          <Icon name="log-out-outline" size={19} /><Text style={s.link}>Выйти</Text>
-        </Pressable> : <Text style={s.pill}>Демо-режим</Text>}
-      </View>
+  return <View style={s.grow}>
+    <ScrollView keyboardShouldPersistTaps="handled" style={s.grow}
+        contentContainerStyle={s.scroll} key={role ? page : 'login'}>
+      <View style={[s.shell, role && (needsProfile || !['home', 'catalog'].includes(page)) && s.shellNarrow]}>
+        <View style={s.header}>
+          <View style={s.brand}><View style={s.brandMark}><Emblem size={34} /></View><Text style={s.brandText}>MyDoc</Text></View>
+          {role ? <Pressable accessibilityRole="button" accessibilityLabel="Выйти" onPress={() => { setRole(null); go('home'); }} style={s.logout}>
+            <Icon name="log-out-outline" size={19} /><Text style={s.link}>Выйти</Text>
+          </Pressable> : <Text style={s.pill}>Демо-режим</Text>}
+        </View>
 
-      {!ready ? <Text style={s.body}>Загрузка демо…</Text> : !role ? <>
-        <View style={s.hero}>
-          <View style={s.heroDecoration} pointerEvents="none"><Icon name="pulse" size={135} color="#ffffff28" /></View>
-          <Text style={s.heroTag}>ЛИЧНЫЙ КАБИНЕТ</Text>
-          <Text style={s.heroTitle}>Клиника{ '\n' }в вашем телефоне</Text>
-          <Text style={s.heroText}>Записи, расписание и документы в одном приложении.</Text>
-        </View>
-        <View style={s.card}>
-          <Text style={s.h2}>Вход в MyDoc</Text>
-          <View style={s.row}>
-            <Choice active={loginRole === 'patient'} onPress={() => { setLoginRole('patient'); setPhone(''); setPassword(''); setError(''); }}>Пациент</Choice>
-            <Choice active={loginRole === 'doctor'} onPress={() => { setLoginRole('doctor'); setPhone(''); setPassword(''); setError(''); }}>Врач</Choice>
-          </View>
-          <Field label="Номер WhatsApp" value={phone} onChangeText={setPhone} placeholder="+7 (000) 000-00-00" keyboardType="phone-pad" />
-          <Field label="Пароль" value={password} onChangeText={setPassword} placeholder="Введите пароль" secureTextEntry onSubmitEditing={signIn} />
-          {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
-          <Button onPress={signIn}>Войти</Button>
-          <Button secondary onPress={() => { setPhone('+7 ' + accounts[loginRole].phone); setPassword(accounts[loginRole].password); setError(''); }}>Подставить демо-данные</Button>
-        </View>
-        <View style={s.info}><Icon name="information-circle-outline" size={18} /><Text style={[s.body, s.grow]}>Используются вымышленные данные. Подключение к MyDoc отключено.</Text></View>
-      </> : needsProfile ? <PatientProfile onSave={details => {
-        setState(current => ({ ...current, patientProfile: details }));
-        go('home');
-      }} /> : <>
-        <View style={s.banner}>
-          <Icon name="flask-outline" size={16} /><Text style={[s.body, s.grow]}>Демо · {role === 'patient' ? 'Кабинет пациента' : 'Кабинет врача'}</Text>
-        </View>
-        {page !== 'home' && <Pressable accessibilityRole="button" accessibilityLabel={page === 'record' ? 'К списку' : 'На главную'} style={s.back} onPress={() => {
-          if (page === 'record') go('visits');
-          else if (clinic.archived) chooseClinic('north');
-          else go('home');
-        }}>
-          <Icon name="arrow-back" size={18} /><Text style={s.link}>{page === 'record' ? 'К списку' : 'На главную'}</Text>
-        </Pressable>}
-        {page === 'profile' && role === 'patient' && <PatientProfile profile={profile} onSave={details => {
-          setState(current => ({ ...current, patientProfile: details }));
-          go('home');
-        }} />}
-        {page === 'home' && <>
-          <View style={s.hero}>
-            <View style={s.heroDecoration} pointerEvents="none"><Icon name="pulse" size={135} color="#ffffff28" /></View>
-            <Text style={s.heroTag}>{role === 'patient' ? 'КАБИНЕТ ПАЦИЕНТА' : 'КАБИНЕТ ВРАЧА'}</Text>
-            <Text style={s.heroTitle}>{role === 'patient' ? 'Здравствуйте, ' + profile.firstName : 'Расписание врача'}</Text>
-            <Text style={s.heroText}>{role === 'patient' ? 'Управляйте визитами и открывайте результаты приёмов.' : 'Открывайте записи, карточки и протоколы приёмов.'}</Text>
-          </View>
-          <ClinicPicker clinics={clinics.filter(item => !item.archived && canAccess(role, item.id))}
-            selectedId={clinicId} onSelect={chooseClinic} />
-          {role === 'patient' && <Tile icon="calendar-outline" title="Записаться на приём" description={clinic.name + ' · услуги и свободное время'} onPress={() => go('book')} />}
-          <Tile icon={role === 'patient' ? 'folder-open-outline' : 'calendar-outline'} title={role === 'patient' ? 'Мои посещения' : 'Приёмы и карточки'}
-            description={role === 'patient' ? 'Будущие визиты, история и протоколы' : 'Расписание и история пациента'} onPress={() => go('visits')} />
-          {role === 'patient' && <Tile icon="person-outline" title="Мой профиль" description={patientName + ' · ' + profile.city}
-            onPress={() => go('profile')} />}
-          {!!upcoming && <View style={s.card}><Text style={s.label}>Ближайший визит</Text>
-            <Text style={s.tileTitle}>{serviceName(upcoming.serviceId)}</Text>
-            <Text style={s.body}>{formatDay(upcoming.day)} · {upcoming.time}</Text>
-            <Button secondary onPress={() => openRecord(upcoming)}>Открыть запись</Button>
-          </View>}
-        </>}
-        {page === 'book' && role === 'patient' && <View style={s.card}>
-          <Text style={s.h1}>Запись на приём</Text>
-          <Text style={s.body}>{clinic.name} · {clinic.address}</Text>
-          <Text style={s.label}>Услуга и специалист</Text>
-          <View style={s.row}>{clinic.services.map(item => <Choice key={item.id} active={item.id === serviceId}
-            onPress={() => { setServiceId(item.id); setTime(''); setError(''); }}>{item.name}</Choice>)}</View>
-          <Text style={s.body}>
-            <Text style={s.label}>{selectedService?.clinician.startsWith('Медсестра') ? 'Специалист: ' : 'Врач: '}</Text>
-            {selectedService?.clinician}
-          </Text>
-          <Text style={s.label}>Дата приёма</Text>
-          <BookingCalendar day={day} onSelect={value => { setDay(value); setTime(''); setError(''); }} />
-          <Text style={s.label}>Время приёма</Text>
-          <View style={s.timePicker}>
-            <Text style={s.timeValue}>{selectedTime}</Text>
-            <View style={s.timeControls}>
-              <Button secondary icon="chevron-up" disabled={selectedTime >= closingTime}
-                onPress={() => { setTime(stepTime(selectedTime, 30)); setError(''); }}>+30 мин</Button>
-              <Button secondary icon="chevron-down" disabled={selectedTime <= openingTime}
-                onPress={() => { setTime(stepTime(selectedTime, -30)); setError(''); }}>−30 мин</Button>
+        {!ready ? <Text style={s.body}>Загрузка демо…</Text> : !role ? <>
+          <View style={[s.loginLayout, wide && s.loginWide]}>
+            <LoginHero narrow={width < 380} wide={wide} />
+            <View style={[s.card, wide && s.loginPanelWide]}>
+              <Text accessibilityRole="header" style={s.h1}>Вход в MyDoc</Text>
+              <View style={s.row}>
+                <Choice active={loginRole === 'patient'} onPress={() => { setLoginRole('patient'); setPhone(''); setPassword(''); setError(''); }}>Пациент</Choice>
+                <Choice active={loginRole === 'doctor'} onPress={() => { setLoginRole('doctor'); setPhone(''); setPassword(''); setError(''); }}>Врач</Choice>
+              </View>
+              <Field label="Номер WhatsApp" value={phone} onChangeText={setPhone} placeholder="+7 (000) 000-00-00" keyboardType="phone-pad" />
+              <Field label="Пароль" value={password} onChangeText={setPassword} placeholder="Введите пароль" secureTextEntry onSubmitEditing={signIn} />
+              {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
+              <Button icon="arrow-forward-outline" onPress={signIn}>Войти</Button>
+              <Button secondary onPress={() => { setPhone('+7 ' + accounts[loginRole].phone); setPassword(accounts[loginRole].password); setError(''); }}>Подставить демо-данные</Button>
             </View>
           </View>
-          <Text style={s.body} accessibilityLiveRegion="polite">{timeAvailable ? 'Время свободно' :
-            times.length ? 'Это время занято. Выберите другое.' : 'На эту дату свободных слотов нет.'}</Text>
-          {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
-          <Button disabled={!timeAvailable} onPress={confirmBooking}>Подтвердить запись</Button>
-        </View>}
-        {page === 'visits' && <>
-          <Text style={s.h1}>{role === 'patient' ? 'Мои посещения' : 'Приёмы и карточки'}</Text>
-          <Text style={s.body}>{clinic.name}</Text>
-          {!!notice && <Text accessibilityRole="alert" style={s.success}>{notice}</Text>}
-          {['booked', 'completed', 'cancelled'].map(status => {
-            const group = records.filter(item => item.status === status);
-            if (!group.length) return null;
-            return <View key={status} style={s.group}>
-              <Text style={s.h2}>{({ booked: 'Предстоящие', completed: 'История', cancelled: 'Отменённые' })[status]}</Text>
-              {group.map(item => <Tile key={item.id} icon={status === 'completed' ? 'document-text-outline' : 'calendar-outline'}
-                title={serviceName(item.serviceId)} description={formatDay(item.day) + ' · ' + item.time}
-                onPress={() => openRecord(item)} />)}
-            </View>;
-          })}
-          {!records.length && <Text style={s.body}>В этой клинике пока нет посещений.</Text>}
-          {archivedVisits.length > 0 && <View style={s.group}>
-            <Text style={s.h2}>Записи из прежнего каталога</Text>
-            {archivedVisits.map(item => <Tile key={item.id} icon="archive-outline" title={item.name}
-              description={item.address} onPress={() => chooseClinic(item.id, 'visits')} />)}
-          </View>}
-        </>}
-        {page === 'record' && record && <>
-          <View style={s.card}>
-            <Text style={s.h1}>{role === 'doctor' ? 'Карточка пациента' : serviceName(record.serviceId)}</Text>
-            {role === 'doctor' && <Text style={s.h2}>{patientName}</Text>}
-            <Text style={s.body}>{clinic.name} · {formatDay(record.day)} · {record.time}</Text>
-            <Text style={s.label}>{labels[record.status]}</Text>
-            {role === 'patient' && record.status === 'booked' && <Button secondary onPress={() => {
-              setState(cancel(state, role, clinicId, record.id));
-              go('visits', 'Запись отменена.');
-            }}>Отменить запись</Button>}
+          <View style={s.info}><Icon name="information-circle-outline" size={18} /><Text style={[s.body, s.grow]}>Для входа используйте демонстрационные данные.</Text></View>
+        </> : needsProfile ? <PatientProfile onSave={details => {
+          setState(current => ({ ...current, patientProfile: details }));
+          go('home');
+        }} /> : <>
+          <View style={s.banner}>
+            <Icon name="flask-outline" size={16} /><Text style={[s.body, s.grow]}>Демо · {role === 'patient' ? 'Кабинет пациента' : 'Кабинет врача'}</Text>
           </View>
-          {role === 'doctor' && <View style={s.group}>
-            <Text style={s.h2}>История обращений</Text>
-            {records.some(item => item.id !== record.id && item.status === 'completed') ?
-              records.filter(item => item.id !== record.id && item.status === 'completed').map(item =>
-                <Tile key={item.id} icon="document-text-outline" title={serviceName(item.serviceId)} description={formatDay(item.day)} onPress={() => openRecord(item)} />) :
-              <Text style={s.body}>Других завершённых приёмов в этой клинике нет.</Text>}
-          </View>}
-          {role === 'doctor' && record.status !== 'cancelled' && <View style={s.card}>
-            <Text style={s.h2}>Протокол осмотра</Text>
-            <Text style={s.body}>Шаблон «Общий осмотр» · тестовые поля</Text>
-            <Field label="Наблюдения" value={observation} onChangeText={setObservation} multiline placeholder="Введите тестовые наблюдения" />
-            <Field label="Заключение" value={summary} onChangeText={setSummary} multiline placeholder="Введите тестовое заключение" />
+          {page !== 'home' && <Pressable accessibilityRole="button" accessibilityLabel={page === 'record' ? 'К списку' : 'На главную'} style={s.back} onPress={() => {
+            if (page === 'record') go('visits');
+            else if (clinic.archived) chooseClinic('north');
+            else go('home');
+          }}>
+            <Icon name="arrow-back" size={18} /><Text style={s.link}>{page === 'record' ? 'К списку' : 'На главную'}</Text>
+          </Pressable>}
+          {page === 'profile' && role === 'patient' && <PatientProfile profile={profile} onSave={details => {
+            setState(current => ({ ...current, patientProfile: details }));
+            go('home');
+          }} />}
+          {page === 'catalog' && <ClinicPicker browse clinics={clinics.filter(item => !item.archived && canAccess(role, item.id))}
+            selectedId={clinicId} onSelect={chooseClinic} />}
+          {page === 'home' && <>
+            <View style={s.hero}>
+              <View style={s.heroOrb} pointerEvents="none" />
+              <View style={s.heroDecoration} pointerEvents="none"><Icon name={role === 'patient' ? 'heart-outline' : 'pulse'} size={105} color="#9ee4c6" /></View>
+              <Text accessibilityRole="header" style={[s.heroTitle, width < 380 && s.heroTitleNarrow]}>{role === 'patient' ? 'Здравствуйте, ' + profile.firstName : 'Расписание врача'}</Text>
+              <Text style={s.heroText}>{role === 'patient' ? profile.city : clinic.name}</Text>
+              <Pressable accessibilityRole="button" onPress={() => go(role === 'patient' ? 'book' : 'visits')} style={s.heroAction}>
+                <Icon name="calendar-outline" size={18} />
+                <Text style={s.heroActionText}>{role === 'patient' ? 'Записаться на приём' : 'Приёмы и карточки'}</Text>
+                <Icon name="arrow-forward-outline" size={17} />
+              </Pressable>
+            </View>
+            {!!upcoming && <View style={s.appointment}>
+              <View style={s.appointmentDate} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                <Text style={s.appointmentDay}>{Number(upcoming.day.slice(-2))}</Text>
+                <Text style={s.appointmentMonth}>{monthFormat.format(new Date(upcoming.day))}</Text>
+              </View>
+              <View style={s.grow}>
+                <Text style={s.appointmentLabel}>Ближайший визит</Text>
+                <Text style={s.tileTitle}>{serviceName(upcoming.serviceId)}</Text>
+                <Text style={s.body}>{formatDay(upcoming.day)} · {upcoming.time}</Text>
+              </View>
+              <Pressable accessibilityRole="button" accessibilityLabel="Открыть запись" style={s.appointmentAction}
+                onPress={() => openRecord(upcoming)}><Icon name="arrow-forward" size={19} /></Pressable>
+            </View>}
+            <View style={[s.dashboard, wide && s.dashboardWide]}>
+              <View style={s.dashboardColumn}>
+                <ClinicPicker clinics={clinics.filter(item => !item.archived && canAccess(role, item.id))}
+                  selectedId={clinicId} onBrowse={role === 'patient' ? () => go('catalog') : undefined} />
+              </View>
+              {role === 'patient' && <View style={s.dashboardColumn}>
+                <Text accessibilityRole="header" style={s.h2}>Личный кабинет</Text>
+                <Tile icon="folder-open-outline" title="Мои посещения" description="Будущие визиты, история и протоколы"
+                  tone="violet" onPress={() => go('visits')} />
+                <Tile icon="person-outline" title="Мой профиль" description={patientName} tone="peach" onPress={() => go('profile')} />
+              </View>}
+            </View>
+          </>}
+          {page === 'book' && role === 'patient' && <>
+            <PageTitle icon="calendar-outline" title="Запись на приём" subtitle={clinic.name + ' · ' + clinic.address} />
+            <View style={s.card}>
+              <Text style={s.h2}>Услуга и специалист</Text>
+              <View style={s.row}>{clinic.services.map(item => <Choice key={item.id} active={item.id === serviceId}
+                onPress={() => { setServiceId(item.id); setTime(''); setError(''); }}>{item.name}</Choice>)}</View>
+              <Text style={s.body}>
+                <Text style={s.label}>{selectedService?.clinician.startsWith('Медсестра') ? 'Специалист: ' : 'Врач: '}</Text>
+                {selectedService?.clinician}
+              </Text>
+            </View>
+            <View style={s.card}>
+              <Text style={s.h2}>Дата и время</Text>
+              <Text style={s.label}>Дата приёма</Text>
+              <BookingCalendar day={day} onSelect={value => { setDay(value); setTime(''); setError(''); }} />
+              <Text style={s.label}>Время приёма</Text>
+              <View style={s.timePicker}>
+                <Text style={s.timeValue}>{selectedTime}</Text>
+                <View style={s.timeControls}>
+                  <Button secondary icon="chevron-up" disabled={selectedTime >= closingTime}
+                    onPress={() => { setTime(stepTime(selectedTime, 30)); setError(''); }}>+30 мин</Button>
+                  <Button secondary icon="chevron-down" disabled={selectedTime <= openingTime}
+                    onPress={() => { setTime(stepTime(selectedTime, -30)); setError(''); }}>−30 мин</Button>
+                </View>
+              </View>
+              <Text style={s.body} accessibilityLiveRegion="polite">{timeAvailable ? 'Время свободно' :
+                times.length ? 'Это время занято. Выберите другое.' : 'На эту дату свободных слотов нет.'}</Text>
+              {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
+            </View>
+            <Button disabled={!timeAvailable} icon="checkmark-outline" onPress={confirmBooking}>Подтвердить запись</Button>
+          </>}
+          {page === 'visits' && <>
+            <PageTitle title={role === 'patient' ? 'Мои посещения' : 'Приёмы и карточки'} subtitle={clinic.name}
+              icon="folder-open-outline" tone="violet" />
             {!!notice && <Text accessibilityRole="alert" style={s.success}>{notice}</Text>}
-            {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
-            <Button onPress={confirmProtocol}>Сохранить протокол</Button>
-          </View>}
-          {role === 'patient' && state.protocols[record.id] && <View style={s.card}>
-            <Text style={s.h2}>Протокол осмотра</Text>
-            <Text style={s.label}>Наблюдения</Text><Text style={s.body}>{state.protocols[record.id].observation}</Text>
-            <Text style={s.label}>Заключение</Text><Text style={s.body}>{state.protocols[record.id].summary}</Text>
-          </View>}
+            {['booked', 'completed', 'cancelled'].map(status => {
+              const group = records.filter(item => item.status === status);
+              if (!group.length) return null;
+              return <View key={status} style={s.group}>
+                <Text style={s.h2}>{({ booked: 'Предстоящие', completed: 'История', cancelled: 'Отменённые' })[status]}</Text>
+                {group.map(item => <Tile key={item.id} icon={statusTone[status].icon} tone={status === 'completed' ? 'violet' : status === 'cancelled' ? 'peach' : 'mint'}
+                  title={serviceName(item.serviceId)} description={formatDay(item.day) + ' · ' + item.time}
+                  onPress={() => openRecord(item)} />)}
+              </View>;
+            })}
+            {!records.length && <View style={s.empty}><Icon name="calendar-clear-outline" size={28} /><Text style={s.body}>В этой клинике пока нет посещений.</Text></View>}
+            {archivedVisits.length > 0 && <View style={s.group}>
+              <Text style={s.h2}>Записи из прежнего каталога</Text>
+              {archivedVisits.map(item => <Tile key={item.id} icon="archive-outline" title={item.name}
+                description={item.address} onPress={() => chooseClinic(item.id, 'visits')} />)}
+            </View>}
+          </>}
+          {page === 'record' && record && <>
+            <View style={s.card}>
+              <PageTitle icon={role === 'doctor' ? 'person-outline' : 'calendar-outline'}
+                title={role === 'doctor' ? 'Карточка пациента' : serviceName(record.serviceId)}
+                subtitle={role === 'doctor' ? patientName : clinic.name} />
+              {role === 'doctor' && <Text style={s.body}>{clinic.name} · {serviceName(record.serviceId)}</Text>}
+              <View style={s.recordMeta}><Icon name="time-outline" size={18} /><Text style={s.label}>{formatDay(record.day)} · {record.time}</Text></View>
+              <Text style={[s.status, { color: statusTone[record.status].foreground, backgroundColor: statusTone[record.status].background }]}>{labels[record.status]}</Text>
+              {role === 'patient' && record.status === 'booked' && <Button secondary onPress={() => {
+                setState(cancel(state, role, clinicId, record.id));
+                go('visits', 'Запись отменена.');
+              }}>Отменить запись</Button>}
+            </View>
+            {role === 'doctor' && <View style={s.group}>
+              <Text style={s.h2}>История обращений</Text>
+              {records.some(item => item.id !== record.id && item.status === 'completed') ?
+                records.filter(item => item.id !== record.id && item.status === 'completed').map(item =>
+                  <Tile key={item.id} icon="document-text-outline" title={serviceName(item.serviceId)} description={formatDay(item.day)} onPress={() => openRecord(item)} />) :
+                <Text style={s.body}>Других завершённых приёмов в этой клинике нет.</Text>}
+            </View>}
+            {role === 'doctor' && record.status !== 'cancelled' && <View style={s.card}>
+              <Text style={s.h2}>Протокол осмотра</Text>
+              <Text style={s.body}>Шаблон «Общий осмотр» · тестовые поля</Text>
+              <Field label="Наблюдения" value={observation} onChangeText={setObservation} multiline placeholder="Введите тестовые наблюдения" />
+              <Field label="Заключение" value={summary} onChangeText={setSummary} multiline placeholder="Введите тестовое заключение" />
+              {!!notice && <Text accessibilityRole="alert" style={s.success}>{notice}</Text>}
+              {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
+              <Button onPress={confirmProtocol}>Сохранить протокол</Button>
+            </View>}
+            {role === 'patient' && state.protocols[record.id] && <View style={s.card}>
+              <Text style={s.h2}>Протокол осмотра</Text>
+              <Text style={s.label}>Наблюдения</Text><Text style={s.body}>{state.protocols[record.id].observation}</Text>
+              <Text style={s.label}>Заключение</Text><Text style={s.body}>{state.protocols[record.id].summary}</Text>
+            </View>}
+          </>}
         </>}
-      </>}
-      {storageError && <Text style={s.error}>Локальное хранилище недоступно. Изменения могут пропасть при перезапуске.</Text>}
-    </View>
-  </ScrollView>;
+        {storageError && <Text style={s.error}>Локальное хранилище недоступно. Изменения могут пропасть при перезапуске.</Text>}
+      </View>
+    </ScrollView>
+    {role && !needsProfile && <TabBar role={role} page={page} onNavigate={navigate} />}
+  </View>;
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#f1f5fd' },
-  scroll: { flexGrow: 1, alignItems: 'center', paddingHorizontal: 18, paddingBottom: 36 },
-  shell: { width: '100%', maxWidth: 540, gap: 14 },
+  root: { flex: 1, backgroundColor: p.canvas },
+  scroll: { flexGrow: 1, alignItems: 'center', paddingHorizontal: 18, paddingBottom: 24 },
+  shell: { width: '100%', maxWidth: 1000, gap: 15 },
+  shellNarrow: { maxWidth: 670 },
   grow: { flex: 1 },
-  header: { minHeight: 72, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  header: { minHeight: 69, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 9 },
-  brandText: { color: ink, fontSize: 25, fontWeight: '800', letterSpacing: -0.9 },
-  pill: { color: blue, fontWeight: '700', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, backgroundColor: '#e3ebff', fontSize: 12 },
-  hero: { backgroundColor: '#274cce', borderRadius: 25, padding: 24, gap: 9, overflow: 'hidden' },
-  heroDecoration: { position: 'absolute', right: -12, bottom: -25, width: 175, height: 175, borderRadius: 100, backgroundColor: '#ffffff0e', alignItems: 'center', justifyContent: 'center' },
-  heroTag: { fontSize: 11, fontWeight: '800', letterSpacing: 1.1, color: '#dde6ff' },
-  heroTitle: { fontSize: 33, lineHeight: 37, fontWeight: '800', color: '#fff', letterSpacing: -0.6 },
-  heroText: { color: '#f2f5ff', fontSize: 14, lineHeight: 21, maxWidth: 285 },
-  card: { padding: 17, gap: 11, borderRadius: 21, backgroundColor: '#fff', borderColor: border, borderWidth: 1 },
-  h1: { color: ink, fontSize: 25, fontWeight: '800' },
-  h2: { color: ink, fontSize: 19, fontWeight: '800' },
-  body: { color: muted, fontSize: 14, lineHeight: 20 },
-  label: { color: ink, fontSize: 14, fontWeight: '700' },
+  brandMark: { width: 42, height: 42, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: p.surface },
+  brandText: { color: p.ink, fontSize: 27, fontWeight: '800', letterSpacing: -1.5 },
+  pill: { color: p.brand, fontWeight: '800', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20, backgroundColor: p.mint, fontSize: 12 },
+  loginLayout: { gap: 14, width: '100%', maxWidth: 560, alignSelf: 'center' },
+  loginWide: { maxWidth: 1000, flexDirection: 'row', alignItems: 'stretch', gap: 20 },
+  loginHero: { minHeight: 222, backgroundColor: p.mint, borderRadius: 25, overflow: 'hidden', justifyContent: 'center' },
+  heroPhoto: { ...StyleSheet.absoluteFillObject, width: '100%', height: '100%' },
+  loginHeroText: { paddingVertical: 23, paddingHorizontal: 20, width: '67%', gap: 10 },
+  loginHeroTitle: { color: p.dark, fontSize: 31, lineHeight: 33, fontWeight: '800', letterSpacing: -1.1 },
+  loginHeroCaption: { color: p.dark, fontSize: 13, lineHeight: 18, fontWeight: '600' },
+  loginHeroTitleNarrow: { fontSize: 24, lineHeight: 27 },
+  loginPanelWide: { flex: 1 },
+  hero: { backgroundColor: p.dark, minHeight: 205, borderRadius: 25, padding: 22, gap: 8, overflow: 'hidden', justifyContent: 'center' },
+  heroOrb: { position: 'absolute', right: -46, top: -46, width: 220, height: 220, borderRadius: 110,
+    backgroundColor: '#225a4e', borderWidth: 1, borderColor: '#3d7667' },
+  heroDecoration: { position: 'absolute', right: 12, top: 12, width: 122, height: 122, alignItems: 'center', justifyContent: 'center',
+    transform: [{ rotate: '-15deg' }], opacity: 0.33 },
+  heroTitle: { fontSize: 32, lineHeight: 36, fontWeight: '800', color: '#fff', letterSpacing: -0.9, maxWidth: '100%' },
+  heroTitleNarrow: { fontSize: 28, lineHeight: 32 },
+  heroText: { color: '#dbede5', fontSize: 15, lineHeight: 21 },
+  heroAction: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12,
+    minHeight: 46, paddingHorizontal: 13, paddingVertical: 8, borderRadius: 14, backgroundColor: p.lime },
+  heroActionText: { color: p.dark, fontSize: 14, fontWeight: '800', flexShrink: 1 },
+  appointment: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 20, padding: 12, backgroundColor: p.violet },
+  appointmentDate: { width: 60, minHeight: 62, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: p.surface },
+  appointmentDay: { color: p.violetInk, fontSize: 25, lineHeight: 28, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  appointmentMonth: { color: p.violetInk, fontSize: 11, fontWeight: '700' },
+  appointmentLabel: { color: p.violetInk, fontSize: 12, fontWeight: '800', marginBottom: 2 },
+  appointmentAction: { width: 44, height: 44, borderRadius: 14, backgroundColor: p.surface, alignItems: 'center', justifyContent: 'center' },
+  dashboard: { gap: 17 },
+  dashboardWide: { flexDirection: 'row', gap: 18 },
+  dashboardColumn: { flex: 1, gap: 8 },
+  card: { padding: 17, gap: 12, borderRadius: 22, backgroundColor: p.surface, borderColor: p.line, borderWidth: 1 },
+  pageTitle: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 55 },
+  titleIcon: { width: 47, height: 47, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  h1: { color: p.ink, fontSize: 26, lineHeight: 30, fontWeight: '800', letterSpacing: -0.65 },
+  h2: { color: p.ink, fontSize: 19, lineHeight: 24, fontWeight: '800', letterSpacing: -0.35 },
+  body: { color: p.muted, fontSize: 14, lineHeight: 20 },
+  label: { color: p.ink, fontSize: 14, fontWeight: '700' },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  choice: { minHeight: 42, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 12, borderWidth: 1, borderColor: border, justifyContent: 'center' },
-  active: { borderColor: blue, backgroundColor: '#edf1ff' },
-  choiceText: { color: muted, fontWeight: '700', fontSize: 14 },
-  activeText: { color: blue },
-  button: { borderRadius: 12, minHeight: 46, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: blue, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 },
-  timePicker: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 12, borderWidth: 1, borderColor: border, borderRadius: 13 },
+  choice: { minHeight: 43, maxWidth: '100%', paddingHorizontal: 13, paddingVertical: 9, borderRadius: 20,
+    borderWidth: 1, borderColor: p.line, backgroundColor: p.surface, justifyContent: 'center' },
+  active: { borderColor: p.brand, backgroundColor: p.mint },
+  choiceText: { color: p.muted, fontWeight: '700', fontSize: 14 },
+  activeText: { color: p.brand },
+  button: { borderRadius: 15, minHeight: 48, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: p.brand,
+    alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 },
+  timePicker: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 12, backgroundColor: p.soft, borderRadius: 16 },
   timeControls: { gap: 6 },
-  timeValue: { color: ink, fontSize: 32, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  buttonText: { color: '#fff', fontSize: 15, fontWeight: '800', textAlign: 'center' },
-  secondary: { backgroundColor: '#edf1ff' },
-  secondaryText: { color: blue },
+  timeValue: { color: p.dark, fontSize: 33, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  buttonText: { color: '#fff', fontSize: 15, fontWeight: '800', textAlign: 'center', flexShrink: 1 },
+  secondary: { backgroundColor: p.mint },
+  secondaryText: { color: p.brand },
   dim: { opacity: 0.6 },
   field: { gap: 6 },
-  input: { minHeight: 46, borderRadius: 11, paddingHorizontal: 12, paddingVertical: 9, borderColor: border, borderWidth: 1, backgroundColor: '#f8faff', color: ink, fontSize: 16 },
-  multiline: { minHeight: 82, textAlignVertical: 'top' },
-  info: { flexDirection: 'row', gap: 8, alignItems: 'center', paddingHorizontal: 8 },
-  banner: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#e6edff', borderRadius: 10, padding: 10 },
-  back: { flexDirection: 'row', alignItems: 'center', gap: 7, alignSelf: 'flex-start', minHeight: 38 },
-  logout: { flexDirection: 'row', alignItems: 'center', gap: 6, padding: 8 },
-  link: { color: blue, fontWeight: '700', fontSize: 14 },
-  tile: { padding: 13, borderRadius: 17, backgroundColor: '#fff', borderColor: border, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  tileIcon: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: '#edf1ff' },
-  tileTitle: { color: ink, fontWeight: '800', fontSize: 15 },
+  input: { minHeight: 48, borderRadius: 13, paddingHorizontal: 12, paddingVertical: 9, borderColor: p.line, borderWidth: 1,
+    backgroundColor: '#f7faf8', color: p.ink, fontSize: 16 },
+  multiline: { minHeight: 94, textAlignVertical: 'top' },
+  info: { flexDirection: 'row', gap: 8, alignItems: 'center', paddingHorizontal: 6, alignSelf: 'center' },
+  banner: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: p.mint, borderRadius: 12, padding: 10 },
+  back: { flexDirection: 'row', alignItems: 'center', gap: 7, alignSelf: 'flex-start', minHeight: 44 },
+  logout: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 9, minHeight: 44 },
+  link: { color: p.brand, fontWeight: '700', fontSize: 14 },
+  tile: { padding: 12, borderRadius: 17, backgroundColor: p.surface, borderColor: p.line, borderWidth: 1,
+    flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 67 },
+  tileIcon: { width: 41, height: 41, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  tileTitle: { color: p.ink, fontWeight: '800', fontSize: 15 },
   group: { gap: 8 },
-  error: { color: '#a02037', fontWeight: '600', lineHeight: 20 },
-  success: { color: '#126449', fontWeight: '700', padding: 10, backgroundColor: '#def5e9', borderRadius: 10 },
+  empty: { padding: 20, minHeight: 112, alignItems: 'center', justifyContent: 'center', backgroundColor: p.violet, borderRadius: 18, gap: 6 },
+  recordMeta: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: p.soft, padding: 10, borderRadius: 11 },
+  status: { alignSelf: 'flex-start', fontWeight: '800', paddingVertical: 6, paddingHorizontal: 10, borderRadius: 20, fontSize: 13 },
+  error: { color: p.danger, fontWeight: '600', lineHeight: 20 },
+  success: { color: p.brand, fontWeight: '700', padding: 11, backgroundColor: p.mint, borderRadius: 12 },
+  tabSurface: { borderTopWidth: 1, borderTopColor: p.line, backgroundColor: p.surface, alignItems: 'center' },
+  tabBar: { flexDirection: 'row', width: '100%', maxWidth: 540, paddingHorizontal: 12, paddingVertical: 5 },
+  tab: { flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  tabIcon: { width: 48, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  tabActive: { backgroundColor: p.mint },
+  tabLabel: { color: p.muted, fontSize: 11, fontWeight: '600' },
+  tabLabelActive: { color: p.brand, fontWeight: '800' },
 });
