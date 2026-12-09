@@ -1,4 +1,5 @@
 import BookingCalendar from './BookingCalendar';
+import ClinicPicker from './ClinicPicker';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -244,13 +245,9 @@ function MyDoc() {
             <Text style={s.heroTitle}>{role === 'patient' ? 'Здравствуйте, ' + profile.firstName : 'Расписание врача'}</Text>
             <Text style={s.heroText}>{role === 'patient' ? 'Управляйте визитами и открывайте результаты приёмов.' : 'Открывайте записи, карточки и протоколы приёмов.'}</Text>
           </View>
-          <View style={s.card}>
-            <Text style={s.h2}>Ваша клиника</Text>
-            <Text style={s.body}>{clinic.address}</Text>
-            <View style={s.row}>{clinics.filter(item => canAccess(role, item.id)).map(item =>
-              <Choice key={item.id} active={clinicId === item.id} onPress={() => chooseClinic(item.id)}>{item.name}</Choice>)}</View>
-          </View>
-          {role === 'patient' && <Tile icon="calendar-outline" title="Записаться на приём" description="Услуги, специалисты и свободное время" onPress={() => go('book')} />}
+          <ClinicPicker clinics={clinics.filter(item => canAccess(role, item.id))}
+            selectedId={clinicId} onSelect={chooseClinic} />
+          {role === 'patient' && <Tile icon="calendar-outline" title="Записаться на приём" description={clinic.name + ' · услуги и свободное время'} onPress={() => go('book')} />}
           <Tile icon={role === 'patient' ? 'folder-open-outline' : 'calendar-outline'} title={role === 'patient' ? 'Мои посещения' : 'Приёмы и карточки'}
             description={role === 'patient' ? 'Будущие визиты, история и протоколы' : 'Расписание и история пациента'} onPress={() => go('visits')} />
           {role === 'patient' && <Tile icon="person-outline" title="Мой профиль" description={patientName + ' · ' + profile.city}
@@ -263,7 +260,7 @@ function MyDoc() {
         </>}
         {page === 'book' && role === 'patient' && <View style={s.card}>
           <Text style={s.h1}>Запись на приём</Text>
-          <Text style={s.body}>{clinic.name}</Text>
+          <Text style={s.body}>{clinic.name} · {clinic.address}</Text>
           <Text style={s.label}>Услуга и специалист</Text>
           <View style={s.row}>{clinic.services.map(item => <Choice key={item.id} active={item.id === serviceId}
             onPress={() => { setServiceId(item.id); setTime(''); setError(''); }}>{item.name}</Choice>)}</View>
