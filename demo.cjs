@@ -1,21 +1,45 @@
 const clinics = [
   { id: 'north', name: 'Северная клиника', address: 'Петропавловск · филиал «Центр»', services: [
-    { id: 'therapy', name: 'Приём терапевта', clinician: 'Алия Тестова', times: ['09:30', '11:00', '14:30'] },
-    { id: 'ultrasound', name: 'УЗИ', clinician: 'Марат Примеров', times: ['10:00', '12:00', '15:30'] },
+    { id: 'therapy', name: 'Приём терапевта', clinician: 'Алия Тестова', hours: ['09:30', '14:30'] },
+    { id: 'ultrasound', name: 'УЗИ', clinician: 'Марат Примеров', hours: ['10:00', '15:30'] },
+    { id: 'pediatrics', name: 'Приём педиатра', clinician: 'Айжан Демо', hours: ['09:00', '15:00'] },
+    { id: 'cardiology', name: 'Приём кардиолога', clinician: 'Ерлан Демо', hours: ['10:30', '16:00'] },
+    { id: 'ent', name: 'Приём ЛОР-врача', clinician: 'Дарья Демо', hours: ['09:30', '16:00'] },
+    { id: 'blood', name: 'Общий анализ крови', clinician: 'Медсестра Амина Демо', hours: ['08:00', '12:00'] },
+    { id: 'ecg', name: 'ЭКГ', clinician: 'Ерлан Демо', hours: ['10:30', '16:00'] },
   ] },
   { id: 'east', name: 'Восточная клиника', address: 'Петропавловск · филиал «Восток»', services: [
-    { id: 'consult', name: 'Приём врача общей практики', clinician: 'Дана Тестова', times: ['10:30', '13:00', '16:00'] },
+    { id: 'consult', name: 'Приём врача общей практики', clinician: 'Дана Тестова', hours: ['10:30', '16:00'] },
+    { id: 'east-pediatrics', name: 'Приём педиатра', clinician: 'Асем Демо', hours: ['09:00', '14:00'] },
+    { id: 'east-ent', name: 'Приём ЛОР-врача', clinician: 'Виктор Демо', hours: ['10:00', '15:00'] },
+    { id: 'east-eye', name: 'Приём офтальмолога', clinician: 'Лаура Демо', hours: ['11:00', '17:00'] },
+    { id: 'east-ultrasound', name: 'УЗИ', clinician: 'Руслан Демо', hours: ['09:00', '14:30'] },
+    { id: 'east-blood', name: 'Общий анализ крови', clinician: 'Медсестра Элина Демо', hours: ['08:00', '12:00'] },
   ] },
 ];
 const accounts = {
   patient: { phone: '7000000001', password: 'demo123', name: 'Анна Примерова', clinicIds: ['north', 'east'] },
   doctor: { phone: '7000000002', password: 'demo123', name: 'Тестовый врач', clinicIds: ['north'] },
 };
-const days = ['2026-12-14', '2026-12-15', '2026-12-16'];
+const firstDay = '2026-12-14';
+const lastDay = '2027-03-14';
+
+function isBookingDay(day) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < firstDay || day > lastDay) return false;
+  return new Date(day).toISOString().slice(0, 10) === day;
+}
+function toMinutes(time) {
+  const [hour, minute] = time.split(':').map(Number);
+  return hour * 60 + minute;
+}
+function stepTime(time, change) {
+  const minutes = toMinutes(time) + change;
+  return [Math.floor(minutes / 60), minutes % 60].map(value => String(value).padStart(2, '0')).join(':');
+}
 const initialState = {
   appointments: [
     { id: 'prior', clinicId: 'north', serviceId: 'therapy', day: '2026-12-08', time: '11:00', status: 'completed' },
-    { id: 'upcoming', clinicId: 'north', serviceId: 'therapy', day: days[0], time: '09:30', status: 'booked' },
+    { id: 'upcoming', clinicId: 'north', serviceId: 'therapy', day: firstDay, time: '09:30', status: 'booked' },
   ],
   protocols: { prior: { observation: 'Тестовый осмотр для демонстрации истории посещений.', summary: 'Пример заполненного протокола.' } },
 };
@@ -35,11 +59,15 @@ function listAppointments(state, role, clinicId) {
     .sort((a, b) => (a.day + a.time).localeCompare(b.day + b.time));
 }
 function availableTimes(state, clinicId, serviceId, day, exceptId) {
-  const service = clinics.find(item => item.id === clinicId)?.services.find(item => item.id === serviceId);
-  if (!days.includes(day) || !service) return [];
-  return service.times.filter(time => !state.appointments.some(item =>
+  const clinic = clinics.find(item => item.id === clinicId);
+  const service = clinic?.services.find(item => item.id === serviceId);
+  if (!isBookingDay(day) || !service) return [];
+  const [start, end] = service.hours;
+  const slots = Array.from({ length: (toMinutes(end) - toMinutes(start)) / 30 + 1 },
+    (_, index) => stepTime(start, index * 30));
+  return slots.filter(time => !state.appointments.some(item =>
     item.id !== exceptId && item.status !== 'cancelled' && item.clinicId === clinicId &&
-    item.serviceId === serviceId && item.day === day && item.time === time));
+    clinic.services.find(entry => entry.id === item.serviceId)?.clinician === service.clinician && item.day === day && item.time === time));
 }
 function book(state, role, selection, id) {
   const { clinicId, serviceId, day, time } = selection;
@@ -60,4 +88,4 @@ function saveProtocol(state, role, clinicId, id, fields) {
     protocols: { ...state.protocols, [id]: { observation: fields.observation.trim(), summary: fields.summary.trim() } },
   };
 }
-module.exports = { clinics, accounts, days, initialState, authenticate, canAccess, listAppointments, availableTimes, book, cancel, saveProtocol };
+module.exports = { clinics, accounts, firstDay, lastDay, isBookingDay, stepTime, initialState, authenticate, canAccess, listAppointments, availableTimes, book, cancel, saveProtocol };

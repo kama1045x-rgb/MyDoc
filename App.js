@@ -1,10 +1,11 @@
+import BookingCalendar from './BookingCalendar';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import Intro, { Emblem } from './Intro';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { accounts, clinics, days, initialState, authenticate, canAccess, listAppointments, availableTimes, book, cancel, saveProtocol } from './demo.cjs';
+import { accounts, clinics, firstDay, stepTime, initialState, authenticate, canAccess, listAppointments, availableTimes, book, cancel, saveProtocol } from './demo.cjs';
 
 const blue = '#254bdc';
 const ink = '#172347';
@@ -101,7 +102,7 @@ function MyDoc() {
   const [clinicId, setClinicId] = useState('north');
   const [page, setPage] = useState('home');
   const [serviceId, setServiceId] = useState('therapy');
-  const [day, setDay] = useState(days[0]);
+  const [day, setDay] = useState(firstDay);
   const [time, setTime] = useState('');
   const [recordId, setRecordId] = useState(null);
   const [observation, setObservation] = useState('');
@@ -133,6 +134,10 @@ function MyDoc() {
   const times = availableTimes(state, clinicId, serviceId, day);
   const upcoming = records.find(item => item.status === 'booked');
   const findService = (id) => clinic.services.find(item => item.id === id);
+  const selectedService = findService(serviceId);
+  const [openingTime, closingTime] = selectedService?.hours ?? [];
+  const selectedTime = time || times[0] || openingTime;
+  const timeAvailable = times.includes(selectedTime);
   const serviceName = (id) => findService(id)?.name ?? 'Приём';
 
   function go(destination, message = '') {
@@ -155,7 +160,7 @@ function MyDoc() {
     setRole(loginRole);
     setClinicId('north');
     setServiceId('therapy');
-    setDay(days[0]);
+    setDay(firstDay);
     setTime('');
     setPhone('');
     setPassword('');
@@ -169,7 +174,7 @@ function MyDoc() {
     go('record');
   }
   function confirmBooking() {
-    const next = book(state, role, { clinicId, serviceId, day, time }, 'demo-' + Date.now());
+    const next = book(state, role, { clinicId, serviceId, day, time: selectedTime }, 'demo-' + Date.now());
     if (next === state) {
       setError('Это время уже недоступно. Выберите другой слот.');
       return;
@@ -262,15 +267,26 @@ function MyDoc() {
           <Text style={s.label}>Услуга и специалист</Text>
           <View style={s.row}>{clinic.services.map(item => <Choice key={item.id} active={item.id === serviceId}
             onPress={() => { setServiceId(item.id); setTime(''); setError(''); }}>{item.name}</Choice>)}</View>
-          <Text style={s.body}>{findService(serviceId)?.clinician}</Text>
-          <Text style={s.label}>Дата</Text>
-          <View style={s.row}>{days.map(value => <Choice key={value} active={day === value}
-            onPress={() => { setDay(value); setTime(''); setError(''); }}>{formatDay(value)}</Choice>)}</View>
-          <Text style={s.label}>Свободное время</Text>
-          <View style={s.row}>{times.map(value => <Choice key={value} active={time === value} onPress={() => setTime(value)}>{value}</Choice>)}</View>
-          {!times.length && <Text style={s.body}>На эту дату свободных слотов нет.</Text>}
+          <Text style={s.body}>
+            <Text style={s.label}>{selectedService?.clinician.startsWith('Медсестра') ? 'Специалист: ' : 'Врач: '}</Text>
+            {selectedService?.clinician}
+          </Text>
+          <Text style={s.label}>Дата приёма</Text>
+          <BookingCalendar day={day} onSelect={value => { setDay(value); setTime(''); setError(''); }} />
+          <Text style={s.label}>Время приёма</Text>
+          <View style={s.timePicker}>
+            <Text style={s.timeValue}>{selectedTime}</Text>
+            <View style={s.timeControls}>
+              <Button secondary icon="chevron-up" disabled={selectedTime >= closingTime}
+                onPress={() => { setTime(stepTime(selectedTime, 30)); setError(''); }}>+30 мин</Button>
+              <Button secondary icon="chevron-down" disabled={selectedTime <= openingTime}
+                onPress={() => { setTime(stepTime(selectedTime, -30)); setError(''); }}>−30 мин</Button>
+            </View>
+          </View>
+          <Text style={s.body} accessibilityLiveRegion="polite">{timeAvailable ? 'Время свободно' :
+            times.length ? 'Это время занято. Выберите другое.' : 'На эту дату свободных слотов нет.'}</Text>
           {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
-          <Button disabled={!time} onPress={confirmBooking}>Подтвердить запись</Button>
+          <Button disabled={!timeAvailable} onPress={confirmBooking}>Подтвердить запись</Button>
         </View>}
         {page === 'visits' && <>
           <Text style={s.h1}>{role === 'patient' ? 'Мои посещения' : 'Приёмы и карточки'}</Text>
@@ -352,6 +368,9 @@ const s = StyleSheet.create({
   choiceText: { color: muted, fontWeight: '700', fontSize: 14 },
   activeText: { color: blue },
   button: { borderRadius: 12, minHeight: 46, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: blue, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 },
+  timePicker: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 12, borderWidth: 1, borderColor: border, borderRadius: 13 },
+  timeControls: { gap: 6 },
+  timeValue: { color: ink, fontSize: 32, fontWeight: '800', fontVariant: ['tabular-nums'] },
   buttonText: { color: '#fff', fontSize: 15, fontWeight: '800', textAlign: 'center' },
   secondary: { backgroundColor: '#edf1ff' },
   secondaryText: { color: blue },
