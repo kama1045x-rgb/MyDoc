@@ -55,6 +55,7 @@ function saveProtocol(state, role, clinicId, id, fields) {
   if (role !== 'doctor' || !listAppointments(state, role, clinicId).some(item => item.id === id && item.status !== 'cancelled') ||
       !fields.observation.trim() || !fields.summary.trim()) return state;
   return {
+    ...state,
     appointments: state.appointments.map(item => item.id === id ? { ...item, status: 'completed' } : item),
     protocols: { ...state.protocols, [id]: { observation: fields.observation.trim(), summary: fields.summary.trim() } },
   };

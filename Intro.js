@@ -27,7 +27,7 @@ function sector(value, counterclockwise = false) {
   return `M373 691 L373 341 A350 350 0 ${value > 0.5 ? 1 : 0} ${counterclockwise ? 0 : 1} ${373 + direction * radius * Math.sin(angle)} ${691 - radius * Math.cos(angle)} Z`;
 }
 
-function Emblem({ time, size }) {
+export function Emblem({ time = duration, size }) {
   const outlineProgress = smooth(progress(time, 0, 1500));
   const arcProgress = smooth(progress(time, 375, 1660)) * 0.53;
   const tealProgress = smooth(progress(time, 940, 1840));

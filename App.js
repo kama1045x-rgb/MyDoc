@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import Intro from './Intro';
+import Intro, { Emblem } from './Intro';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { accounts, clinics, days, initialState, authenticate, canAccess, listAppointments, availableTimes, book, cancel, saveProtocol } from './demo.cjs';
@@ -40,6 +40,44 @@ function Tile({ icon, title, description, onPress }) {
     <View style={s.grow}><Text style={s.tileTitle}>{title}</Text><Text style={s.body}>{description}</Text></View>
     <Icon name="chevron-forward" size={18} color={muted} />
   </Pressable>;
+}
+
+function PatientProfile({ profile, onSave }) {
+  const [lastName, setLastName] = useState(profile?.lastName ?? '');
+  const [firstName, setFirstName] = useState(profile?.firstName ?? '');
+  const [middleName, setMiddleName] = useState(profile?.middleName ?? '');
+  const [city, setCity] = useState(profile?.city ?? '');
+  const [language, setLanguage] = useState(profile?.language ?? 'Русский');
+  const [error, setError] = useState('');
+
+  function save() {
+    const details = {
+      lastName: lastName.trim(), firstName: firstName.trim(),
+      middleName: middleName.trim(), city: city.trim(), language,
+    };
+    if (!details.lastName || !details.firstName || !details.city) {
+      setError('Заполните фамилию, имя и город.');
+      return;
+    }
+    onSave(details);
+  }
+
+  return <View style={s.card}>
+    <Text accessibilityRole="header" style={s.h1}>{profile ? 'Личные данные' : 'Анкета пациента'}</Text>
+    <Text style={s.body}>{profile ? 'Обновите данные профиля.' : 'Заполните анкету, чтобы открыть личный кабинет.'}</Text>
+    <Text style={s.body}>Для демо используйте вымышленные данные. Анкета сохраняется на этом устройстве.</Text>
+    <Field label="Фамилия" value={lastName} onChangeText={setLastName} autoCapitalize="words" maxLength={60} />
+    <Field label="Имя" value={firstName} onChangeText={setFirstName} autoCapitalize="words" maxLength={60} />
+    <Field label="Отчество (необязательно)" value={middleName} onChangeText={setMiddleName} autoCapitalize="words" maxLength={60} />
+    <Field label="Город" value={city} onChangeText={setCity} autoCapitalize="words" maxLength={80} />
+    <Text style={s.label}>Предпочитаемый язык общения</Text>
+    <View style={s.row}>
+      {['Русский', 'Қазақша'].map(value =>
+        <Choice key={value} active={value === language} onPress={() => setLanguage(value)}>{value}</Choice>)}
+    </View>
+    {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
+    <Button onPress={save}>{profile ? 'Сохранить изменения' : 'Сохранить и войти'}</Button>
+  </View>;
 }
 
 export default function App() {
@@ -84,6 +122,11 @@ function MyDoc() {
     if (ready) AsyncStorage.setItem(storageKey, JSON.stringify(state)).catch(() => setStorageError(true));
   }, [state, ready]);
 
+  const profile = state.patientProfile;
+  const needsProfile = role === 'patient' && !profile;
+  const patientName = profile
+    ? [profile.lastName, profile.firstName, profile.middleName].filter(Boolean).join(' ')
+    : accounts.patient.name;
   const clinic = clinics.find(item => item.id === clinicId);
   const records = listAppointments(state, role, clinicId);
   const record = records.find(item => item.id === recordId);
@@ -116,7 +159,7 @@ function MyDoc() {
     setTime('');
     setPhone('');
     setPassword('');
-    go('home');
+    go(loginRole === 'patient' && !profile ? 'profile' : 'home');
   }
   function openRecord(item) {
     setRecordId(item.id);
@@ -149,7 +192,7 @@ function MyDoc() {
       contentContainerStyle={s.scroll} key={role ? page : 'login'}>
     <View style={s.shell}>
       <View style={s.header}>
-        <View style={s.brand}><View style={s.brandIcon}><Icon name="add" size={27} color="#fff" /></View><Text style={s.brandText}>MyDoc</Text></View>
+        <View style={s.brand}><Emblem size={41} /><Text style={s.brandText}>MyDoc</Text></View>
         {role ? <Pressable accessibilityRole="button" accessibilityLabel="Выйти" onPress={() => { setRole(null); go('home'); }} style={s.logout}>
           <Icon name="log-out-outline" size={19} /><Text style={s.link}>Выйти</Text>
         </Pressable> : <Text style={s.pill}>Демо-режим</Text>}
@@ -175,18 +218,25 @@ function MyDoc() {
           <Button secondary onPress={() => { setPhone('+7 ' + accounts[loginRole].phone); setPassword(accounts[loginRole].password); setError(''); }}>Подставить демо-данные</Button>
         </View>
         <View style={s.info}><Icon name="information-circle-outline" size={18} /><Text style={[s.body, s.grow]}>Используются вымышленные данные. Подключение к MyDoc отключено.</Text></View>
-      </> : <>
+      </> : needsProfile ? <PatientProfile onSave={details => {
+        setState(current => ({ ...current, patientProfile: details }));
+        go('home');
+      }} /> : <>
         <View style={s.banner}>
           <Icon name="flask-outline" size={16} /><Text style={[s.body, s.grow]}>Демо · {role === 'patient' ? 'Кабинет пациента' : 'Кабинет врача'}</Text>
         </View>
         {page !== 'home' && <Pressable accessibilityRole="button" accessibilityLabel={page === 'record' ? 'К списку' : 'На главную'} style={s.back} onPress={() => go(page === 'record' ? 'visits' : 'home')}>
           <Icon name="arrow-back" size={18} /><Text style={s.link}>{page === 'record' ? 'К списку' : 'На главную'}</Text>
         </Pressable>}
+        {page === 'profile' && role === 'patient' && <PatientProfile profile={profile} onSave={details => {
+          setState(current => ({ ...current, patientProfile: details }));
+          go('home');
+        }} />}
         {page === 'home' && <>
           <View style={s.hero}>
             <View style={s.heroDecoration} pointerEvents="none"><Icon name="pulse" size={135} color="#ffffff28" /></View>
             <Text style={s.heroTag}>{role === 'patient' ? 'КАБИНЕТ ПАЦИЕНТА' : 'КАБИНЕТ ВРАЧА'}</Text>
-            <Text style={s.heroTitle}>{role === 'patient' ? 'Здравствуйте, Анна' : 'Расписание врача'}</Text>
+            <Text style={s.heroTitle}>{role === 'patient' ? 'Здравствуйте, ' + profile.firstName : 'Расписание врача'}</Text>
             <Text style={s.heroText}>{role === 'patient' ? 'Управляйте визитами и открывайте результаты приёмов.' : 'Открывайте записи, карточки и протоколы приёмов.'}</Text>
           </View>
           <View style={s.card}>
@@ -198,6 +248,8 @@ function MyDoc() {
           {role === 'patient' && <Tile icon="calendar-outline" title="Записаться на приём" description="Услуги, специалисты и свободное время" onPress={() => go('book')} />}
           <Tile icon={role === 'patient' ? 'folder-open-outline' : 'calendar-outline'} title={role === 'patient' ? 'Мои посещения' : 'Приёмы и карточки'}
             description={role === 'patient' ? 'Будущие визиты, история и протоколы' : 'Расписание и история пациента'} onPress={() => go('visits')} />
+          {role === 'patient' && <Tile icon="person-outline" title="Мой профиль" description={patientName + ' · ' + profile.city}
+            onPress={() => go('profile')} />}
           {!!upcoming && <View style={s.card}><Text style={s.label}>Ближайший визит</Text>
             <Text style={s.tileTitle}>{serviceName(upcoming.serviceId)}</Text>
             <Text style={s.body}>{formatDay(upcoming.day)} · {upcoming.time}</Text>
@@ -239,7 +291,7 @@ function MyDoc() {
         {page === 'record' && record && <>
           <View style={s.card}>
             <Text style={s.h1}>{role === 'doctor' ? 'Карточка пациента' : serviceName(record.serviceId)}</Text>
-            {role === 'doctor' && <Text style={s.h2}>Анна Примерова</Text>}
+            {role === 'doctor' && <Text style={s.h2}>{patientName}</Text>}
             <Text style={s.body}>{clinic.name} · {formatDay(record.day)} · {record.time}</Text>
             <Text style={s.label}>{labels[record.status]}</Text>
             {role === 'patient' && record.status === 'booked' && <Button secondary onPress={() => {
@@ -282,7 +334,6 @@ const s = StyleSheet.create({
   grow: { flex: 1 },
   header: { minHeight: 72, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 9 },
-  brandIcon: { width: 37, height: 37, borderRadius: 12, backgroundColor: blue, alignItems: 'center', justifyContent: 'center' },
   brandText: { color: ink, fontSize: 25, fontWeight: '800', letterSpacing: -0.9 },
   pill: { color: blue, fontWeight: '700', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, backgroundColor: '#e3ebff', fontSize: 12 },
   hero: { backgroundColor: '#274cce', borderRadius: 25, padding: 24, gap: 9, overflow: 'hidden' },
