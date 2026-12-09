@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "MyDoc",
+    "slug": "mydoc-demo",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "ios": {"bundleIdentifier": "kz.hackathon.mydocdemo"},
+    "android": {"package": "kz.hackathon.mydocdemo"},
+    "web": {"bundler": "metro"}
+  }
+}
