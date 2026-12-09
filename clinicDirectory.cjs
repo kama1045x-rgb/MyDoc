@@ -28,13 +28,15 @@ const medikerBranches = [
   ['mediker-ilek', 'Медикер Ilek', 'Актобе', 'ул. Мәңгілік Ел, 21/1', 'mc-mediker-ilek'],
 ];
 
+const visibleBranches = new Set(['divera-astana-bokeikhan', 'mediker-yertis', 'uzenmedics']);
+
 module.exports = [
   ...diveraBranches.map(([id, city, street, cityCode]) => ({
-    id, name: 'DiVera', city, address: city + ', ' + street, visual: 'divera',
+    id, archived: !visibleBranches.has(id), name: 'DiVera', city, address: city + ', ' + street, visual: 'divera',
     source: 'https://divera.kz/ru?writecityincookie=' + cityCode,
   })),
   ...medikerBranches.map(([id, name, city, street, slug]) => ({
-    id, name, city, address: city + ', ' + street, visual: slug.slice(3),
+    id, archived: !visibleBranches.has(id), name, city, address: city + ', ' + street, visual: slug.slice(3),
     source: 'https://mediker.kz/medicinskie-centry/' + slug,
   })),
 ];

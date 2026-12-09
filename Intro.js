@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AccessibilityInfo, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import Svg, { ClipPath, Defs, G, Path, Rect } from 'react-native-svg';
+import Svg, { ClipPath, Defs, Path, Rect } from 'react-native-svg';
 
 const navy = '#075483';
 const turquoise = '#09bfb8';
@@ -28,25 +28,32 @@ function sector(value, counterclockwise = false) {
 }
 
 export function Emblem({ time = duration, size }) {
-  const outlineProgress = smooth(progress(time, 0, 1500));
-  const arcProgress = smooth(progress(time, 375, 1660)) * 0.53;
-  const tealProgress = smooth(progress(time, 940, 1840));
-  const blueProgress = smooth(progress(time, 1250, 2290));
-  const crossProgress = smooth(progress(time, 2060, 2600));
+  const outlineProgress = smooth(progress(time, 0, 640));
+  const leftProgress = smooth(progress(time, 640, 1050));
+  const rightProgress = smooth(progress(time, 1050, 1460));
+  const tealProgress = smooth(progress(time, 1460, 1740));
+  const upperProgress = smooth(progress(time, 1740, 2020));
+  const lowerProgress = smooth(progress(time, 2020, 2390));
+  const crossProgress = smooth(progress(time, 2390, 2600));
 
   return <Svg width={size} height={size} viewBox="132 453 484 484" accessible={false}>
     <Defs>
       <ClipPath id="outlineSweep"><Path d={sector(outlineProgress)} /></ClipPath>
-      <ClipPath id="leftSweep"><Path d={sector(arcProgress, true)} /></ClipPath>
-      <ClipPath id="rightSweep"><Path d={sector(arcProgress)} /></ClipPath>
+      <ClipPath id="leftSweep"><Path d={sector(leftProgress * 0.53, true)} /></ClipPath>
+      <ClipPath id="rightSweep"><Path d={sector(rightProgress * 0.53)} /></ClipPath>
       <ClipPath id="tealWipe"><Rect x="270" y="566" width="125" height={211 * tealProgress} /></ClipPath>
-      <ClipPath id="blueWipe"><Rect x="233" y="539" width="291" height={315 * blueProgress} /></ClipPath>
+      <ClipPath id="upperWipe"><Rect x="305" y="539" width="171" height={107 * upperProgress} /></ClipPath>
+      <ClipPath id="lowerWipe"><Rect x="233" y="617" width="291" height={238 * lowerProgress} /></ClipPath>
     </Defs>
-    <Path d={outline} fill={navy} clipPath={outlineProgress < 1 ? 'url(#outlineSweep)' : undefined} />
-    <Path d={leftArc} fill={turquoise} clipPath={arcProgress < 0.53 ? 'url(#leftSweep)' : undefined} />
-    <Path d={rightArc} fill={turquoise} clipPath={arcProgress < 0.53 ? 'url(#rightSweep)' : undefined} />
+    <Path d={outline} fill={navy} opacity={outlineProgress > 0 ? 1 : 0}
+      clipPath={outlineProgress < 1 ? 'url(#outlineSweep)' : undefined} />
+    <Path d={leftArc} fill={turquoise} opacity={leftProgress > 0 ? 1 : 0}
+      clipPath={leftProgress < 1 ? 'url(#leftSweep)' : undefined} />
+    <Path d={rightArc} fill={turquoise} opacity={rightProgress > 0 ? 1 : 0}
+      clipPath={rightProgress < 1 ? 'url(#rightSweep)' : undefined} />
     <Path d={tealMark} fill={turquoise} clipPath="url(#tealWipe)" />
-    <G clipPath="url(#blueWipe)" fill={navy}><Path d={upperMark} /><Path d={lowerMark} /></G>
+    <Path d={upperMark} fill={navy} clipPath="url(#upperWipe)" />
+    <Path d={lowerMark} fill={navy} clipPath="url(#lowerWipe)" />
     <Path d={cross} fill={turquoise} opacity={crossProgress} originX={372} originY={496} scale={0.65 + crossProgress * 0.35} />
   </Svg>;
 }

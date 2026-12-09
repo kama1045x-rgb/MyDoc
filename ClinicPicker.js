@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 const visuals = {
@@ -14,6 +14,7 @@ const visuals = {
 
 export default function ClinicPicker({ clinics, selectedId, onSelect }) {
   const [open, setOpen] = useState(false);
+  const [sourceError, setSourceError] = useState(false);
   const [query, setQuery] = useState('');
   const [city, setCity] = useState('');
   const selected = clinics.find(clinic => clinic.id === selectedId);
@@ -27,6 +28,7 @@ export default function ClinicPicker({ clinics, selectedId, onSelect }) {
   function selectClinic(id) {
     onSelect(id);
     setOpen(false);
+    setSourceError(false);
     setQuery('');
     setCity('');
   }
@@ -58,7 +60,14 @@ export default function ClinicPicker({ clinics, selectedId, onSelect }) {
       {filtered.length ? filtered.map(clinic => <ClinicCard key={clinic.id} clinic={clinic}
         selected={clinic.id === selectedId} onPress={() => selectClinic(clinic.id)} />) :
         <Text style={styles.note}>Клиник по этому запросу нет. Измените запрос или выберите другой город.</Text>}
-    </> : selected && <ClinicCard clinic={selected} selected onPress={clinics.length > 1 ? () => setOpen(true) : undefined} />}
+    </> : selected && <>
+      <ClinicCard clinic={selected} selected onPress={clinics.length > 1 ? () => setOpen(true) : undefined} />
+      {selected.source && <Pressable accessibilityRole="link" style={styles.source}
+        onPress={() => Linking.openURL(selected.source).catch(() => setSourceError(true))}>
+        <Text style={styles.filterLabel}>Источник адреса ↗</Text>
+      </Pressable>}
+      {sourceError && <Text accessibilityRole="alert" style={styles.note}>Не удалось открыть источник адреса.</Text>}
+    </>}
   </View>;
 }
 
@@ -68,10 +77,12 @@ function ClinicCard({ clinic, selected, onPress }) {
     accessibilityLabel={clinic.name + ', ' + clinic.address}
     accessibilityState={onPress ? { selected } : undefined} onPress={onPress}
     style={({ pressed }) => [styles.card, selected && styles.selected, pressed && styles.pressed]}>
-    <View style={[styles.media, visual.logo && styles.logoMedia]}>
-      <Image source={visual.image} resizeMode={visual.logo ? 'contain' : 'cover'}
-        accessible={false} style={visual.logo ? styles.logo : styles.photo} />
-      <Text style={styles.caption}>{visual.caption}</Text>
+    <View style={[styles.media, visual?.logo && styles.logoMedia]}>
+      {visual ? <>
+        <Image source={visual.image} resizeMode={visual.logo ? 'contain' : 'cover'}
+          accessible={false} style={visual.logo ? styles.logo : styles.photo} />
+        <Text style={styles.caption}>{visual.caption}</Text>
+      </> : <Ionicons name="business-outline" size={30} color="#375a78" aria-hidden />}
     </View>
     <View style={styles.details}>
       <Text style={styles.name}>{clinic.name}</Text>
@@ -94,6 +105,7 @@ const styles = StyleSheet.create({
   catalogButtonText: { color: '#254bdc', fontWeight: '800', flex: 1 },
   search: { minHeight: 46, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: '#dce5f1',
     backgroundColor: '#fff', color: '#172347', fontSize: 16 },
+  source: { alignSelf: 'flex-start', minHeight: 40, justifyContent: 'center', paddingHorizontal: 3 },
   filters: { gap: 7, paddingBottom: 5 },
   filter: { minHeight: 42, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 12,
     backgroundColor: '#fff', borderColor: '#dce5f1', borderWidth: 1 },

@@ -130,6 +130,9 @@ function MyDoc() {
     ? [profile.lastName, profile.firstName, profile.middleName].filter(Boolean).join(' ')
     : accounts.patient.name;
   const clinic = clinics.find(item => item.id === clinicId);
+  const archivedVisits = role === 'patient' && page === 'visits'
+    ? clinics.filter(item => item.archived && item.id !== clinicId && listAppointments(state, role, item.id).length)
+    : [];
   const records = listAppointments(state, role, clinicId);
   const record = records.find(item => item.id === recordId);
   const times = availableTimes(state, clinicId, serviceId, day);
@@ -146,12 +149,12 @@ function MyDoc() {
     setError('');
     setPage(destination);
   }
-  function chooseClinic(id) {
+  function chooseClinic(id, destination = 'home') {
     if (!canAccess(role, id)) return;
     setClinicId(id);
     setServiceId(clinics.find(item => item.id === id).services[0].id);
     setTime('');
-    go('home');
+    go(destination);
   }
   function signIn() {
     if (!authenticate(loginRole, phone, password)) {
@@ -231,7 +234,11 @@ function MyDoc() {
         <View style={s.banner}>
           <Icon name="flask-outline" size={16} /><Text style={[s.body, s.grow]}>Демо · {role === 'patient' ? 'Кабинет пациента' : 'Кабинет врача'}</Text>
         </View>
-        {page !== 'home' && <Pressable accessibilityRole="button" accessibilityLabel={page === 'record' ? 'К списку' : 'На главную'} style={s.back} onPress={() => go(page === 'record' ? 'visits' : 'home')}>
+        {page !== 'home' && <Pressable accessibilityRole="button" accessibilityLabel={page === 'record' ? 'К списку' : 'На главную'} style={s.back} onPress={() => {
+          if (page === 'record') go('visits');
+          else if (clinic.archived) chooseClinic('north');
+          else go('home');
+        }}>
           <Icon name="arrow-back" size={18} /><Text style={s.link}>{page === 'record' ? 'К списку' : 'На главную'}</Text>
         </Pressable>}
         {page === 'profile' && role === 'patient' && <PatientProfile profile={profile} onSave={details => {
@@ -245,7 +252,7 @@ function MyDoc() {
             <Text style={s.heroTitle}>{role === 'patient' ? 'Здравствуйте, ' + profile.firstName : 'Расписание врача'}</Text>
             <Text style={s.heroText}>{role === 'patient' ? 'Управляйте визитами и открывайте результаты приёмов.' : 'Открывайте записи, карточки и протоколы приёмов.'}</Text>
           </View>
-          <ClinicPicker clinics={clinics.filter(item => canAccess(role, item.id))}
+          <ClinicPicker clinics={clinics.filter(item => !item.archived && canAccess(role, item.id))}
             selectedId={clinicId} onSelect={chooseClinic} />
           {role === 'patient' && <Tile icon="calendar-outline" title="Записаться на приём" description={clinic.name + ' · услуги и свободное время'} onPress={() => go('book')} />}
           <Tile icon={role === 'patient' ? 'folder-open-outline' : 'calendar-outline'} title={role === 'patient' ? 'Мои посещения' : 'Приёмы и карточки'}
@@ -300,6 +307,11 @@ function MyDoc() {
             </View>;
           })}
           {!records.length && <Text style={s.body}>В этой клинике пока нет посещений.</Text>}
+          {archivedVisits.length > 0 && <View style={s.group}>
+            <Text style={s.h2}>Записи из прежнего каталога</Text>
+            {archivedVisits.map(item => <Tile key={item.id} icon="archive-outline" title={item.name}
+              description={item.address} onPress={() => chooseClinic(item.id, 'visits')} />)}
+          </View>}
         </>}
         {page === 'record' && record && <>
           <View style={s.card}>

@@ -1,4 +1,5 @@
 const clinicDirectory = require('./clinicDirectory.cjs');
+const verifiedClinics = require('./verifiedClinics.cjs');
 
 const catalogServices = [
   { id: 'general', name: 'Демо-приём терапевта', clinician: 'Врач демо-приёма', hours: ['09:00', '15:30'] },
@@ -6,7 +7,7 @@ const catalogServices = [
 ];
 
 const clinics = [
-  { id: 'north', name: 'DiVera', city: 'Петропавловск', visual: 'divera', address: 'Петропавловск, ул. Ч. Валиханова, 11', services: [
+  { id: 'north', name: 'DiVera', city: 'Петропавловск', visual: 'divera', source: 'https://divera.kz/ru?writecityincookie=7', address: 'Петропавловск, ул. Ч. Валиханова, 11', services: [
     { id: 'therapy', name: 'Приём терапевта', clinician: 'Алия Тестова', hours: ['09:30', '14:30'] },
     { id: 'ultrasound', name: 'УЗИ', clinician: 'Марат Примеров', hours: ['10:00', '15:30'] },
     { id: 'pediatrics', name: 'Приём педиатра', clinician: 'Айжан Демо', hours: ['09:00', '15:00'] },
@@ -15,7 +16,7 @@ const clinics = [
     { id: 'blood', name: 'Общий анализ крови', clinician: 'Медсестра Амина Демо', hours: ['08:00', '12:00'] },
     { id: 'ecg', name: 'ЭКГ', clinician: 'Ерлан Демо', hours: ['10:30', '16:00'] },
   ] },
-  { id: 'east', name: 'Uniserv', city: 'Петропавловск', visual: 'uniserv', address: 'Адрес не подтверждён', services: [
+  { id: 'east', archived: true, name: 'Uniserv (старое демо)', city: 'Петропавловск', visual: 'uniserv', address: 'Адрес не подтверждён', services: [
     { id: 'consult', name: 'Приём врача общей практики', clinician: 'Дана Тестова', hours: ['10:30', '16:00'] },
     { id: 'east-pediatrics', name: 'Приём педиатра', clinician: 'Асем Демо', hours: ['09:00', '14:00'] },
     { id: 'east-ent', name: 'Приём ЛОР-врача', clinician: 'Виктор Демо', hours: ['10:00', '15:00'] },
@@ -23,13 +24,13 @@ const clinics = [
     { id: 'east-ultrasound', name: 'УЗИ', clinician: 'Руслан Демо', hours: ['09:00', '14:30'] },
     { id: 'east-blood', name: 'Общий анализ крови', clinician: 'Медсестра Элина Демо', hours: ['08:00', '12:00'] },
   ] },
-  { id: 'medicaline', name: 'Medicaline', city: 'Петропавловск', visual: 'medicaline', address: 'Петропавловск, ул. Панфилова, 84', services: [
+  { id: 'medicaline', name: 'Medicaline', city: 'Петропавловск', visual: 'medicaline', source: 'https://www.google.com/maps?cid=2867327815370540667', address: 'Петропавловск, ул. Панфилова, 84', services: [
     { id: 'medicaline-consult', name: 'Приём врача общей практики', clinician: 'Амина Демо', hours: ['09:00', '15:30'] },
     { id: 'medicaline-pediatrics', name: 'Приём педиатра', clinician: 'Асель Демо', hours: ['10:00', '16:00'] },
     { id: 'medicaline-ecg', name: 'ЭКГ', clinician: 'Рустам Демо', hours: ['09:30', '14:30'] },
     { id: 'medicaline-blood', name: 'Общий анализ крови', clinician: 'Медсестра Айгуль Демо', hours: ['08:00', '11:30'] },
   ] },
-  ...clinicDirectory.map(clinic => ({ ...clinic, services: catalogServices })),
+  ...[...clinicDirectory, ...verifiedClinics].map(clinic => ({ ...clinic, services: catalogServices })),
 ];
 const accounts = {
   patient: { phone: '7000000001', password: 'demo123', name: 'Анна Примерова', clinicIds: clinics.map(clinic => clinic.id) },
@@ -75,7 +76,7 @@ function listAppointments(state, role, clinicId) {
 function availableTimes(state, clinicId, serviceId, day, exceptId) {
   const clinic = clinics.find(item => item.id === clinicId);
   const service = clinic?.services.find(item => item.id === serviceId);
-  if (!isBookingDay(day) || !service) return [];
+  if (clinic?.archived || !isBookingDay(day) || !service) return [];
   const [start, end] = service.hours;
   const slots = Array.from({ length: (toMinutes(end) - toMinutes(start)) / 30 + 1 },
     (_, index) => stepTime(start, index * 30));
