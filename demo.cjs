@@ -1,5 +1,12 @@
+const clinicDirectory = require('./clinicDirectory.cjs');
+
+const catalogServices = [
+  { id: 'general', name: 'Демо-приём терапевта', clinician: 'Врач демо-приёма', hours: ['09:00', '15:30'] },
+  { id: 'checkup', name: 'Демо-консультация', clinician: 'Врач демо-консультации', hours: ['10:00', '16:00'] },
+];
+
 const clinics = [
-  { id: 'north', name: 'DiVera', address: 'Петропавловск, ул. Ч. Валиханова, 11', services: [
+  { id: 'north', name: 'DiVera', city: 'Петропавловск', visual: 'divera', address: 'Петропавловск, ул. Ч. Валиханова, 11', services: [
     { id: 'therapy', name: 'Приём терапевта', clinician: 'Алия Тестова', hours: ['09:30', '14:30'] },
     { id: 'ultrasound', name: 'УЗИ', clinician: 'Марат Примеров', hours: ['10:00', '15:30'] },
     { id: 'pediatrics', name: 'Приём педиатра', clinician: 'Айжан Демо', hours: ['09:00', '15:00'] },
@@ -8,7 +15,7 @@ const clinics = [
     { id: 'blood', name: 'Общий анализ крови', clinician: 'Медсестра Амина Демо', hours: ['08:00', '12:00'] },
     { id: 'ecg', name: 'ЭКГ', clinician: 'Ерлан Демо', hours: ['10:30', '16:00'] },
   ] },
-  { id: 'east', name: 'Uniserv', address: 'Адрес не подтверждён', services: [
+  { id: 'east', name: 'Uniserv', city: 'Петропавловск', visual: 'uniserv', address: 'Адрес не подтверждён', services: [
     { id: 'consult', name: 'Приём врача общей практики', clinician: 'Дана Тестова', hours: ['10:30', '16:00'] },
     { id: 'east-pediatrics', name: 'Приём педиатра', clinician: 'Асем Демо', hours: ['09:00', '14:00'] },
     { id: 'east-ent', name: 'Приём ЛОР-врача', clinician: 'Виктор Демо', hours: ['10:00', '15:00'] },
@@ -16,15 +23,16 @@ const clinics = [
     { id: 'east-ultrasound', name: 'УЗИ', clinician: 'Руслан Демо', hours: ['09:00', '14:30'] },
     { id: 'east-blood', name: 'Общий анализ крови', clinician: 'Медсестра Элина Демо', hours: ['08:00', '12:00'] },
   ] },
-  { id: 'medicaline', name: 'Medicaline', address: 'Петропавловск, ул. Панфилова, 84', services: [
+  { id: 'medicaline', name: 'Medicaline', city: 'Петропавловск', visual: 'medicaline', address: 'Петропавловск, ул. Панфилова, 84', services: [
     { id: 'medicaline-consult', name: 'Приём врача общей практики', clinician: 'Амина Демо', hours: ['09:00', '15:30'] },
     { id: 'medicaline-pediatrics', name: 'Приём педиатра', clinician: 'Асель Демо', hours: ['10:00', '16:00'] },
     { id: 'medicaline-ecg', name: 'ЭКГ', clinician: 'Рустам Демо', hours: ['09:30', '14:30'] },
     { id: 'medicaline-blood', name: 'Общий анализ крови', clinician: 'Медсестра Айгуль Демо', hours: ['08:00', '11:30'] },
   ] },
+  ...clinicDirectory.map(clinic => ({ ...clinic, services: catalogServices })),
 ];
 const accounts = {
-  patient: { phone: '7000000001', password: 'demo123', name: 'Анна Примерова', clinicIds: ['north', 'east', 'medicaline'] },
+  patient: { phone: '7000000001', password: 'demo123', name: 'Анна Примерова', clinicIds: clinics.map(clinic => clinic.id) },
   doctor: { phone: '7000000002', password: 'demo123', name: 'Тестовый врач', clinicIds: ['north'] },
 };
 const firstDay = '2026-12-14';
