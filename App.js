@@ -1,5 +1,6 @@
 import BookingCalendar from './BookingCalendar';
 import ClinicPicker from './ClinicPicker';
+import MyDocSchedule from './MyDocSchedule';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -62,7 +63,7 @@ const statusTone = {
 };
 
 function TabBar({ role, page, onNavigate }) {
-  const active = page === 'record' ? 'visits' : page === 'book' ? 'home' : page;
+  const active = page === 'record' ? 'visits' : page === 'book' ? 'home' : page === 'mydoc' ? 'catalog' : page;
   return <View style={s.tabSurface}><View accessibilityRole="tablist" style={s.tabBar}>
     {(role === 'patient' ? patientTabs : doctorTabs).map(tab => {
       const selected = active === tab.page;
@@ -302,8 +303,13 @@ function MyDoc() {
             setState(current => ({ ...current, patientProfile: details }));
             go('home');
           }} />}
-          {page === 'catalog' && <ClinicPicker browse clinics={clinics.filter(item => !item.archived && canAccess(role, item.id))}
-            selectedId={clinicId} onSelect={chooseClinic} />}
+          {page === 'catalog' && <>
+            <Tile icon="calendar-outline" title="Расписание MyDoc" description="Филиалы и свободные окна из МИС"
+              onPress={() => go('mydoc')} />
+            <ClinicPicker browse clinics={clinics.filter(item => !item.archived && canAccess(role, item.id))}
+              selectedId={clinicId} onSelect={chooseClinic} />
+          </>}
+          {page === 'mydoc' && role === 'patient' && <MyDocSchedule />}
           {page === 'home' && <>
             <View style={s.hero}>
               <View style={s.heroOrb} pointerEvents="none" />
